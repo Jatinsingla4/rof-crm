@@ -16,11 +16,12 @@ Prepared 2 Dec 2026. **Environment status: NOT READY.** No scenario has been exe
 | Item | State | Evidence |
 |---|---|---|
 | Vercel project | One project, `rof-crm` (team threezinc). Git auto-deploy is off (`vercel.json`). | Vercel project and deployment list |
-| Latest deployment | Production only, `READY`, commit `b6181e5` (merge of PR 17). No preview deployment exists. | Vercel deployment list |
-| Environment variables | All 6 (`APP_ENV`, `DATABASE_URL`, `ENCRYPTION_KEY`, `JWT_SECRET`, `NODE_ENV`, `SMTP_SECRET`) are scoped to **production only**. Preview has none. | Vercel env list (values hidden) |
+| Latest deployment | Production: `READY`, commit `b6181e5` (merge of PR 17). | Vercel deployment list |
+| UAT preview deployment | **Exists (3 Dec 2026).** `https://rof-moimk8s9v-threezinc.vercel.app` (id `dpl_GpCUFABbAvLGo5HqBxVnLkC5VmdF`), `target` null (Preview, not production), `READY`, built from a clean checkout of `b6181e527f98878aeead7b8b4cc9f3edc609ad6a`. `GET /api/health` returns 200 (the app accepted `APP_ENV=staging`). Vercel SSO protection is on. | Vercel deployment record, health call |
+| Environment variables | Production keeps its 6 (`APP_ENV`, `DATABASE_URL`, `ENCRYPTION_KEY`, `JWT_SECRET`, `NODE_ENV`, `SMTP_SECRET`), unchanged (created 27 to 49 days ago). **Preview now has 5, added 3 Dec:** `DATABASE_URL` (pooled UAT string), `APP_ENV=staging`, `NODE_ENV=production`, new random `JWT_SECRET`, new random `ENCRYPTION_KEY`. All sensitive. No `SMTP_SECRET` in Preview. | Vercel env list (values hidden) |
 | Neon access | `neon` CLI signed in (3 Dec) to org `Jatin` (`org-dawn-mode-01416344`). Neon connector still not authorised. | CLI check |
 | Isolated Neon database | **Exists (3 Dec).** Separate Neon project `rof-crm-uat-dec02` (`patient-sun-33879915`), region `aws-ap-southeast-1`, database `neondb`. Not a branch of production (`ROF`, `muddy-fog-93444826`). Baseline schema (123 tables) and seed loaded, migrations run to 156 (`All migrations completed`). Host differs from the production host (checked before every write). Two seed migrations logged errors and were skipped by the runner (006 document templates, 048 TDS sample data). Connection string not recorded here. | Neon CLI, migration log |
-| Preview deployment on isolated DB | **Does not exist.** | Depends on the line above |
+| Preview deployment on isolated DB | **Exists**, using the Preview-scoped UAT `DATABASE_URL`. A database round trip through the app has not been shown yet (needs a login, M4). | Vercel env list |
 | Local database | No `psql` or Docker on this machine. | Shell check |
 | Maker and checker accounts | **Do not exist.** The database has 1 user, 0 consumers, 6 roles. The origin of the 1 user is not yet identified. | Read-only count on UAT DB |
 | Production protection | No write, deploy or env change was made to the production Neon project or to Vercel. Production was only read (host name compared, never connected to). | CLI calls |
@@ -32,8 +33,8 @@ Prepared 2 Dec 2026. **Environment status: NOT READY.** No scenario has been exe
 | # | Step | Owner |
 |---|---|---|
 | M1 | **DONE 3 Dec by the developer (see section 1); the only open part is the hand-off of the connection string to the Vercel owner.** Create a **new, separate Neon project** `rof-crm-uat-dec02` (not a branch of production, which would copy real customer data). Load `packages/api/src/db/baseline/schema_baseline.sql` and `seed_minimal.sql`, then run `npm run db:migrate` to reach migration 156. Send the connection string to the Vercel owner through the team password manager only. | Neon owner (server team) |
-| M2 | In Vercel project `rof-crm`, add **Preview-scoped** variables: `DATABASE_URL` (the M1 string), `APP_ENV=staging`, `NODE_ENV=production`, fresh `JWT_SECRET`, fresh `ENCRYPTION_KEY`. Do not copy production values. Leave `SMTP_SECRET` unset so no mail password can be saved or sent. | Vercel owner |
-| M3 | Deploy commit `b6181e5` as a Preview (`vercel deploy` from a clean checkout, or the dashboard). Record the URL and the full SHA. Vercel SSO protection is on, so the QA testers must be team members or get a bypass link from the Vercel owner. | Vercel owner |
+| M2 | **DONE 3 Dec by the developer.** In Vercel project `rof-crm`, add **Preview-scoped** variables: `DATABASE_URL` (the M1 string), `APP_ENV=staging`, `NODE_ENV=production`, fresh `JWT_SECRET`, fresh `ENCRYPTION_KEY`. Do not copy production values. Leave `SMTP_SECRET` unset so no mail password can be saved or sent. | Vercel owner |
+| M3 | **DONE 3 Dec by the developer (see section 1); open: QA access to the SSO-protected URL.** Deploy commit `b6181e5` as a Preview (`vercel deploy` from a clean checkout, or the dashboard). Record the URL and the full SHA. Vercel SSO protection is on, so the QA testers must be team members or get a bypass link from the Vercel owner. | Vercel owner |
 | M4 | On the UAT database only: create project `UAT-DEC02 Project`, a company, one unit set, and the logins UAT-MAKER (create receipts, no approval right) and UAT-CHECKER (approval right, no creation right). Leave `super_admin` for the owner only. Give each a one-time password through the password manager. | Application admin (ROF) |
 | M5 | Read the five settings in section 2 on the UAT deployment and write the values into the table. | Application admin |
 | M6 | For UAT-18: load the dependencies in section 5. | ROF Finance |
@@ -41,9 +42,9 @@ Prepared 2 Dec 2026. **Environment status: NOT READY.** No scenario has been exe
 ### Confirmations to be given by the server team (none given yet)
 
 - Database host of the UAT deployment differs from the production host: **UNCONFIRMED**
-- No production environment variable is present in the Preview scope: **UNCONFIRMED**
+- No production environment variable is present in the Preview scope: **confirmed 3 Dec** from the env list (Preview holds only the 5 new variables; the values were generated or read for UAT, none copied from production).
 - `cron` (`/api/cron/daily-status`) does not run on Preview: expected, since Vercel runs crons on production only. **UNCONFIRMED**
-- Mail sending is impossible in UAT (no `SMTP_SECRET`): **UNCONFIRMED**
+- Mail sending is impossible in UAT (no `SMTP_SECRET`): **no `SMTP_SECRET` in Preview, confirmed 3 Dec.** Not proven by a send attempt.
 
 ## 2. Configuration state
 
