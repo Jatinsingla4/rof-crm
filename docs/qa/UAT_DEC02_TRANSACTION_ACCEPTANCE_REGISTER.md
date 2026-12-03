@@ -11,19 +11,19 @@ Prepared 2 Dec 2026. **Environment status: NOT READY.** No scenario has been exe
 - Status is one of PASS, FAIL, BLOCKED, NOT EXECUTED. Only the independent QA tester sets PASS or FAIL. Developer smoke runs must be labelled "DEV SMOKE" and never count as acceptance.
 - Default cleanup (C1) is to discard the UAT database. Nothing is deleted from a shared database.
 
-## 1. Environment (measured on 2 Dec 2026)
+## 1. Environment (measured on 2 Dec 2026; database rows updated 3 Dec 2026)
 
 | Item | State | Evidence |
 |---|---|---|
 | Vercel project | One project, `rof-crm` (team threezinc). Git auto-deploy is off (`vercel.json`). | Vercel project and deployment list |
 | Latest deployment | Production only, `READY`, commit `b6181e5` (merge of PR 17). No preview deployment exists. | Vercel deployment list |
 | Environment variables | All 6 (`APP_ENV`, `DATABASE_URL`, `ENCRYPTION_KEY`, `JWT_SECRET`, `NODE_ENV`, `SMTP_SECRET`) are scoped to **production only**. Preview has none. | Vercel env list (values hidden) |
-| Neon access | Neon connector not authorised in this session. The `neon` CLI is installed but not signed in. | CLI check |
-| Isolated Neon database | **Does not exist.** | Not creatable without Neon login |
+| Neon access | `neon` CLI signed in (3 Dec) to org `Jatin` (`org-dawn-mode-01416344`). Neon connector still not authorised. | CLI check |
+| Isolated Neon database | **Exists (3 Dec).** Separate Neon project `rof-crm-uat-dec02` (`patient-sun-33879915`), region `aws-ap-southeast-1`, database `neondb`. Not a branch of production (`ROF`, `muddy-fog-93444826`). Baseline schema (123 tables) and seed loaded, migrations run to 156 (`All migrations completed`). Host differs from the production host (checked before every write). Two seed migrations logged errors and were skipped by the runner (006 document templates, 048 TDS sample data). Connection string not recorded here. | Neon CLI, migration log |
 | Preview deployment on isolated DB | **Does not exist.** | Depends on the line above |
 | Local database | No `psql` or Docker on this machine. | Shell check |
-| Maker and checker accounts | **Do not exist.** | Need a database to create them in |
-| Production protection | No write, deploy or env change was made to production or Neon by this preparation. | Only read calls made |
+| Maker and checker accounts | **Do not exist.** The database has 1 user, 0 consumers, 6 roles. The origin of the 1 user is not yet identified. | Read-only count on UAT DB |
+| Production protection | No write, deploy or env change was made to the production Neon project or to Vercel. Production was only read (host name compared, never connected to). | CLI calls |
 
 **Deployed commit for UAT:** none yet. Production runs `b6181e5`. The UAT deployment should be built from `b6181e5` (current `main`) so QA tests what is live.
 
@@ -31,7 +31,7 @@ Prepared 2 Dec 2026. **Environment status: NOT READY.** No scenario has been exe
 
 | # | Step | Owner |
 |---|---|---|
-| M1 | Create a **new, separate Neon project** `rof-crm-uat-dec02` (not a branch of production, which would copy real customer data). Load `packages/api/src/db/baseline/schema_baseline.sql` and `seed_minimal.sql`, then run `npm run db:migrate` to reach migration 156. Send the connection string to the Vercel owner through the team password manager only. | Neon owner (server team) |
+| M1 | **DONE 3 Dec by the developer (see section 1); the only open part is the hand-off of the connection string to the Vercel owner.** Create a **new, separate Neon project** `rof-crm-uat-dec02` (not a branch of production, which would copy real customer data). Load `packages/api/src/db/baseline/schema_baseline.sql` and `seed_minimal.sql`, then run `npm run db:migrate` to reach migration 156. Send the connection string to the Vercel owner through the team password manager only. | Neon owner (server team) |
 | M2 | In Vercel project `rof-crm`, add **Preview-scoped** variables: `DATABASE_URL` (the M1 string), `APP_ENV=staging`, `NODE_ENV=production`, fresh `JWT_SECRET`, fresh `ENCRYPTION_KEY`. Do not copy production values. Leave `SMTP_SECRET` unset so no mail password can be saved or sent. | Vercel owner |
 | M3 | Deploy commit `b6181e5` as a Preview (`vercel deploy` from a clean checkout, or the dashboard). Record the URL and the full SHA. Vercel SSO protection is on, so the QA testers must be team members or get a bypass link from the Vercel owner. | Vercel owner |
 | M4 | On the UAT database only: create project `UAT-DEC02 Project`, a company, one unit set, and the logins UAT-MAKER (create receipts, no approval right) and UAT-CHECKER (approval right, no creation right). Leave `super_admin` for the owner only. Give each a one-time password through the password manager. | Application admin (ROF) |
@@ -47,15 +47,15 @@ Prepared 2 Dec 2026. **Environment status: NOT READY.** No scenario has been exe
 
 ## 2. Configuration state
 
-The runtime values could not be read: that needs a database login on the UAT database, and reading production was not attempted. The "Default" column comes from the migrations, not from the running system.
+The values below were read on 3 Dec 2026 from the `global_settings` table of the UAT **database** (read only, nothing changed). No UAT application deployment exists yet, so the value the running app sees is still unconfirmed (M5).
 
 | Setting | Default in code | Runtime value | Effect on acceptance testing |
 |---|---|---|---|
-| `agreement_snapshot_v1` | off (migration 152) | **UNVERIFIED** | Off: no booking-specific price snapshot is stored. UAT-01 then tests the existing behaviour only. Needs ROF approval to turn on. |
-| `receipt_allocation_v1` | off (migration 152) | **UNVERIFIED** | Off: no persisted allocation rows. UAT-03 and UAT-05 can check balances and the derived ledger, not stored allocation rows. |
-| `commission_requires_cleared_v1` | off (migration 154) | **UNVERIFIED** | Off: commission is not blocked by uncleared money. UAT-17 records current behaviour; enforcement stays open. |
-| Cash receipt limit (`cash_receipt_limit_inr`, `_scope`, `_mode`) | 0 (off), receipt, warn (migration 155) | **UNVERIFIED** | 0 means no limit. The amount is ROF Finance decision BR-11, so no cash-limit scenario can pass. |
-| `people_id_full_roles` | empty (migration 156) | **UNVERIFIED** | Empty: identity numbers masked for all roles. Tests of identity-number visibility depend on this. |
+| `agreement_snapshot_v1` | off (migration 152) | **off** (UAT DB) | Off: no booking-specific price snapshot is stored. UAT-01 then tests the existing behaviour only. Needs ROF approval to turn on. |
+| `receipt_allocation_v1` | off (migration 152) | **off** (UAT DB) | Off: no persisted allocation rows. UAT-03 and UAT-05 can check balances and the derived ledger, not stored allocation rows. |
+| `commission_requires_cleared_v1` | off (migration 154) | **off** (UAT DB) | Off: commission is not blocked by uncleared money. UAT-17 records current behaviour; enforcement stays open. |
+| Cash receipt limit (`cash_receipt_limit_inr`, `_scope`, `_mode`) | 0 (off), receipt, warn (migration 155) | **0, receipt, warn** (UAT DB) | 0 means no limit. The amount is ROF Finance decision BR-11, so no cash-limit scenario can pass. |
+| `people_id_full_roles` | empty (migration 156) | **empty** (UAT DB) | Empty: identity numbers masked for all roles. Tests of identity-number visibility depend on this. |
 
 Do not change any of these without explicit approval.
 
